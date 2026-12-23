@@ -1,4 +1,5 @@
-import { departments } from '../data/content.js';
+import { departments, normalizeColeads } from '../data/content.js';
+import { useSceneState } from '../context/SceneStateContext.jsx';
 
 function initials(name) {
   const parts = String(name || '')
@@ -14,34 +15,48 @@ function initials(name) {
 }
 
 function peopleOf(d) {
-  const coleads = [d.coleads, d.colead, d.colead_2]
-    .flat()
-    .map((n) => (typeof n === 'string' ? n.trim() : ''))
-    .filter(Boolean);
-
   const lead = typeof d.lead === 'string' ? d.lead.trim() : '';
+  const leadLinkedin = d.linkedin || d.Lead_linkedin || '';
+  const leadGithub = d.github || d.Lead_github || '';
+  const coleads = normalizeColeads(d);
 
   return [
-    ...(lead ? [{ name: lead, role: 'Lead' }] : []),
-    ...coleads.map((name) => ({ name, role: 'Co-lead' })),
+    ...(lead ? [{ name: lead, role: 'Lead', linkedin: leadLinkedin, github: leadGithub }] : []),
+    ...coleads,
   ];
 }
 
-function Person({ name, role }) {
+function Person({ name, role, linkedin, github }) {
   return (
     <div className="person">
       <div className="person-avatar" aria-hidden="true">
         {initials(name)}
       </div>
-      <div>
+      <div className="person-info">
         <div className="person-name">{name}</div>
         <div className="person-role">{role}</div>
       </div>
+      {(linkedin || github) && (
+        <div className="person-links" onClick={(e) => e.stopPropagation()}>
+          {github && (
+            <a href={github} target="_blank" rel="noreferrer" className="person-link">
+              GitHub ↗
+            </a>
+          )}
+          {linkedin && (
+            <a href={linkedin} target="_blank" rel="noreferrer" className="person-link">
+              LinkedIn ↗
+            </a>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 function Departments() {
+  const { selectedBlade, setSelectedBlade } = useSceneState();
+
   return (
     <section className="section page-head" style={{ borderBottom: 'none' }}>
       <div className="container">
@@ -52,8 +67,8 @@ function Departments() {
             </p>
             <h2>Six departments, one club.</h2>
             <p className="section-lead">
-              Everything SDC runs is powered by six specialized teams — each led by students keeping projects, media,
-              and events moving together.
+              Select any department card or hub control to rotate the 3D orbital core and bring that team’s display
+              pod forward. Every lead and co-lead has their own profile link below.
             </p>
           </div>
           <div className="page-split-spacer" aria-hidden="true" />
@@ -62,37 +77,39 @@ function Departments() {
         <div className="dept-grid">
           {departments.map((d, i) => {
             const people = peopleOf(d);
-            const github = d.github || d.Lead_github;
-            const linkedin = d.linkedin || d.Lead_linkedin;
+            const isSelected = selectedBlade === i;
 
             return (
-              <article key={d.name} className="dept">
+              <article
+                key={d.name}
+                className={isSelected ? 'dept is-selected' : 'dept'}
+                onClick={() => setSelectedBlade(i)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedBlade(i);
+                  }
+                }}
+              >
                 <div className="dept-top">
                   <span className="dept-idx">{String(i + 1).padStart(2, '0')}</span>
                   <h3>{d.name}</h3>
+                  {isSelected && <span className="dept-active-tag">Front pod</span>}
                 </div>
                 <p className="dept-blurb">{d.blurb}</p>
                 <div className="dept-people">
-                  {people.length ? (
-                    people.map((p) => <Person key={`${p.role}-${p.name}`} name={p.name} role={p.role} />)
-                  ) : (
-                    <Person name="" role="" />
-                  )}
+                  {people.map((p) => (
+                    <Person
+                      key={`${p.role}-${p.name}`}
+                      name={p.name}
+                      role={p.role}
+                      linkedin={p.linkedin}
+                      github={p.github}
+                    />
+                  ))}
                 </div>
-                {(github || linkedin) && (
-                  <div className="link-row">
-                    {github && (
-                      <a href={github} target="_blank" rel="noreferrer">
-                        Lead’s GitHub ↗
-                      </a>
-                    )}
-                    {linkedin && (
-                      <a href={linkedin} target="_blank" rel="noreferrer">
-                        Lead’s LinkedIn ↗
-                      </a>
-                    )}
-                  </div>
-                )}
               </article>
             );
           })}

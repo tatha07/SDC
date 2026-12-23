@@ -1,5 +1,6 @@
 import Marquee from '../components/Marquee.jsx';
 import { eventPhotos } from '../data/content.js';
+import { useSceneState } from '../context/SceneStateContext.jsx';
 
 const highlights = [
   {
@@ -17,9 +18,16 @@ const highlights = [
 ];
 
 function Events() {
-  const half = Math.ceil(eventPhotos.length / 2);
-  const rowA = eventPhotos.slice(0, half);
-  const rowB = eventPhotos.slice(half).concat(eventPhotos.slice(0, half));
+  const { eventPhotoIndex, selectEventPhoto } = useSceneState();
+  const indexedPhotos = eventPhotos.map((p, idx) => ({ ...p, originalIndex: idx }));
+  const half = Math.ceil(indexedPhotos.length / 2);
+  const rowA = indexedPhotos.slice(0, half);
+  const rowB = indexedPhotos.slice(half).concat(indexedPhotos.slice(0, half));
+  const activeTitle = eventPhotos[eventPhotoIndex]?.title || '';
+
+  const handleSelect = (slide) => {
+    selectEventPhoto(slide.originalIndex ?? 0);
+  };
 
   return (
     <section className="section page-head" style={{ borderBottom: 'none' }}>
@@ -31,8 +39,8 @@ function Events() {
             </p>
             <h2>Moments captured from the sessions.</h2>
             <p className="section-lead">
-              Workshops, sprints, and community meetups across campus — documented by our crew and built with students
-              who show up to learn.
+              Workshops, sprints, and community meetups across campus — click any photo below or use the viewfinder
+              controls to load it onto the 3D camera screen.
             </p>
           </div>
           <div className="page-split-spacer" aria-hidden="true" />
@@ -41,8 +49,8 @@ function Events() {
 
       <div className="container">
         <div className="event-strips">
-          <Marquee slides={rowA} />
-          <Marquee slides={rowB} reverse />
+          <Marquee slides={rowA} activeTitle={activeTitle} onSelect={handleSelect} />
+          <Marquee slides={rowB} reverse activeTitle={activeTitle} onSelect={handleSelect} />
         </div>
 
         <div className="highlight-grid">

@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import {
-  createCameraLcdTexture,
-  createLaptopScreenTexture,
-  createMonitorOrgTexture,
-  createPhoneScreenTexture,
-  createSynthOledTexture,
-  createVentGrilleTexture,
+  createAlgoOledBundle,
+  createCameraLcdBundle,
+  createDeptPodBundle,
+  createLaptopScreenBundle,
+  createMonitorOrgBundle,
+  createPhoneScreenBundle,
+  drawAlgoOled,
+  drawCameraLcd,
+  drawDeptPodScreen,
+  drawLaptopScreen,
+  drawMonitorOrgTexture,
+  drawPhoneScreen,
 } from './screenTextures.js';
 
 function createRoundedRectShape(w, h, r) {
@@ -43,45 +49,48 @@ function makeRoundedSlab(w, h, r, depth, material, bevel = 0.03) {
 function makeBaseMaterials(palette) {
   const body = new THREE.MeshStandardMaterial({
     color: palette.body,
-    metalness: 0.65,
-    roughness: 0.36,
+    metalness: 0.68,
+    roughness: 0.34,
   });
   const bodyDark = new THREE.MeshStandardMaterial({
     color: palette.bodyDark,
-    metalness: 0.25,
-    roughness: 0.72,
+    metalness: 0.28,
+    roughness: 0.68,
   });
   const metal = new THREE.MeshPhysicalMaterial({
     color: palette.metal,
     metalness: 0.94,
-    roughness: 0.2,
-    clearcoat: 0.3,
+    roughness: 0.18,
+    clearcoat: 0.38,
+    clearcoatRoughness: 0.16,
+  });
+  const brass = new THREE.MeshStandardMaterial({
+    color: '#d4b483',
+    metalness: 0.92,
+    roughness: 0.24,
   });
   const accent = new THREE.MeshStandardMaterial({
     color: palette.accent,
     emissive: palette.accent,
     emissiveIntensity: 0.85,
     metalness: 0.25,
-    roughness: 0.28,
+    roughness: 0.25,
   });
   const accent2 = new THREE.MeshStandardMaterial({
     color: palette.accent2,
     emissive: palette.accent2,
-    emissiveIntensity: 0.75,
+    emissiveIntensity: 0.78,
     metalness: 0.25,
-    roughness: 0.3,
+    roughness: 0.28,
   });
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: '#ffffff',
-    metalness: 0.08,
-    roughness: 0.06,
-    transparent: true,
-    opacity: 0.26,
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
+  const sortedMat = new THREE.MeshStandardMaterial({
+    color: '#4ade80',
+    emissive: '#22c55e',
+    emissiveIntensity: 0.65,
+    metalness: 0.25,
+    roughness: 0.28,
   });
-
-  return { body, bodyDark, metal, accent, accent2, glass };
+  return { body, bodyDark, metal, brass, accent, accent2, sortedMat };
 }
 
 function applyPaletteToBase(mats, palette) {
@@ -95,31 +104,54 @@ function applyPaletteToBase(mats, palette) {
 }
 
 /* --------------------------------------------------------------------------
-   HOME — Developer Ultrabook Laptop
+   HOME — Interactive Developer Ultrabook Laptop (live JS code on 3D screen)
    -------------------------------------------------------------------------- */
-export function buildLaptopDevice(renderer, palette) {
+export function buildLaptopDevice(renderer, palette, initialData = {}) {
   const group = new THREE.Group();
   const mats = makeBaseMaterials(palette);
-  const disposables = [];
+  let curPalette = palette;
+  let lastScreenState = initialData.laptop || {};
+  let lidOffset = 0;
 
-  // Base chassis
-  const base = makeRoundedSlab(3.1, 2.08, 0.14, 0.09, mats.metal, 0.03);
+  // Base unibody chassis
+  const base = makeRoundedSlab(3.16, 2.12, 0.14, 0.095, mats.metal, 0.032);
   base.rotation.x = Math.PI / 2;
-  base.position.y = 0.07;
+  base.position.y = 0.072;
   group.add(base);
 
+  // Machined corner fasteners on bottom deck corners
+  const screwGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.015, 10);
+  [
+    [-1.4, -0.88],
+    [1.4, -0.88],
+    [-1.4, 0.88],
+    [1.4, 0.88],
+  ].forEach(([sx, sz]) => {
+    const s = new THREE.Mesh(screwGeo, mats.bodyDark);
+    s.position.set(sx, 0.132, sz);
+    group.add(s);
+  });
+
+  // Speaker grille flank strips
+  const spkGeo = new THREE.BoxGeometry(0.14, 0.008, 1.02);
+  const spkL = new THREE.Mesh(spkGeo, mats.bodyDark);
+  spkL.position.set(-1.46, 0.14, -0.22);
+  const spkR = spkL.clone();
+  spkR.position.x = 1.46;
+  group.add(spkL, spkR);
+
   // Recessed keyboard deck well
-  const deckWell = makeRoundedSlab(2.74, 1.05, 0.06, 0.02, mats.bodyDark, 0.008);
+  const deckWell = makeRoundedSlab(2.68, 1.06, 0.06, 0.02, mats.bodyDark, 0.008);
   deckWell.rotation.x = Math.PI / 2;
-  deckWell.position.set(0, 0.135, -0.22);
+  deckWell.position.set(0, 0.138, -0.22);
   group.add(deckWell);
 
-  // Instanced sculpted chiclet keys (14 x 5 = 70 keys)
-  const keyGeo = new THREE.BoxGeometry(0.155, 0.038, 0.15);
+  // Sculpted chiclet keys (14 x 5)
+  const keyGeo = new THREE.BoxGeometry(0.152, 0.04, 0.148);
   const keyMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.52,
-    metalness: 0.18,
+    roughness: 0.5,
+    metalness: 0.2,
   });
   const keyCount = 14 * 5;
   const keys = new THREE.InstancedMesh(keyGeo, keyMat, keyCount);
@@ -129,7 +161,7 @@ export function buildLaptopDevice(renderer, palette) {
   let idx = 0;
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 14; c++) {
-      dummy.position.set(-1.19 + c * 0.183, 0.158, -0.58 + r * 0.182);
+      dummy.position.set(-1.17 + c * 0.18, 0.16, -0.58 + r * 0.182);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       keys.setMatrixAt(idx, dummy.matrix);
@@ -146,159 +178,182 @@ export function buildLaptopDevice(renderer, palette) {
   keys.castShadow = true;
   group.add(keys);
 
-  // Trackpad
-  const trackpad = makeRoundedSlab(0.92, 0.58, 0.04, 0.012, mats.body, 0.006);
+  // Chamfered glass trackpad
+  const padFrame = makeRoundedSlab(0.98, 0.62, 0.05, 0.01, mats.bodyDark, 0.004);
+  padFrame.rotation.x = Math.PI / 2;
+  padFrame.position.set(0, 0.136, 0.62);
+  group.add(padFrame);
+
+  const trackpad = makeRoundedSlab(0.92, 0.56, 0.04, 0.012, mats.body, 0.006);
   trackpad.rotation.x = Math.PI / 2;
-  trackpad.position.set(0, 0.138, 0.62);
+  trackpad.position.set(0, 0.141, 0.62);
   group.add(trackpad);
 
   // Rubber feet
-  const footGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.035, 16);
-  [[-1.2, -0.78], [1.2, -0.78], [-1.2, 0.78], [1.2, 0.78]].forEach(([fx, fz]) => {
+  const footGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.036, 16);
+  [
+    [-1.22, -0.8],
+    [1.22, -0.8],
+    [-1.22, 0.8],
+    [1.22, 0.8],
+  ].forEach(([fx, fz]) => {
     const foot = new THREE.Mesh(footGeo, mats.bodyDark);
     foot.position.set(fx, 0.018, fz);
     group.add(foot);
   });
 
-  // Side accent light bars (USB-C / trim)
-  const portGeo = new THREE.BoxGeometry(0.02, 0.03, 0.24);
+  // Glowing side USB-C trim ports
+  const portGeo = new THREE.BoxGeometry(0.022, 0.03, 0.28);
   const portL = new THREE.Mesh(portGeo, mats.accent);
-  portL.position.set(-1.58, 0.075, -0.3);
+  portL.position.set(-1.61, 0.075, -0.32);
   const portR = new THREE.Mesh(portGeo, mats.accent2);
-  portR.position.set(1.58, 0.075, -0.3);
+  portR.position.set(1.61, 0.075, -0.32);
   group.add(portL, portR);
 
-  // Hinge cylinder
-  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.5, 20), mats.bodyDark);
+  // Hinge barrel
+  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 2.54, 24), mats.bodyDark);
   hinge.rotation.z = Math.PI / 2;
-  hinge.position.set(0, 0.145, -1.0);
+  hinge.position.set(0, 0.148, -1.02);
   hinge.castShadow = true;
   group.add(hinge);
 
   // Articulating lid pivot
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, 0.145, -1.0);
-  lidPivot.rotation.x = -0.34;
+  lidPivot.position.set(0, 0.148, -1.02);
+  lidPivot.rotation.x = -0.3;
   group.add(lidPivot);
 
-  // Lid aluminum shell
-  const lid = makeRoundedSlab(3.1, 1.98, 0.12, 0.055, mats.metal, 0.025);
-  lid.position.set(0, 1.0, 0);
+  const lid = makeRoundedSlab(3.16, 2.02, 0.12, 0.058, mats.metal, 0.026);
+  lid.position.set(0, 1.02, 0);
   lidPivot.add(lid);
 
-  // Dark bezel glass frame
-  const bezel = makeRoundedSlab(2.96, 1.84, 0.08, 0.014, mats.bodyDark, 0.008);
-  bezel.position.set(0, 1.0, 0.044);
+  const bezel = makeRoundedSlab(3.0, 1.86, 0.08, 0.014, mats.bodyDark, 0.008);
+  bezel.position.set(0, 1.02, 0.045);
   lidPivot.add(bezel);
 
-  // Live IDE Screen canvas texture
-  let screenTex = createLaptopScreenTexture(renderer, palette);
-  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.74, 1.66), screenMat);
-  screen.position.set(0, 1.0, 0.062);
+  // Live interactive IDE canvas screen
+  const screenBundle = createLaptopScreenBundle(renderer, palette, lastScreenState);
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenBundle.texture });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(2.78, 1.7), screenMat);
+  screen.position.set(0, 1.02, 0.064);
   lidPivot.add(screen);
 
-  // Back lid glowing SDC bar accent
-  const backBar = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.09, 0.02), mats.accent);
-  backBar.position.set(0, 1.0, -0.055);
+  // Back lid glowing accent strip
+  const backBar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.085, 0.022), mats.accent);
+  backBar.position.set(0, 1.02, -0.058);
   lidPivot.add(backBar);
 
-  // Subtle camera pill on bezel
+  // Webcam indicator
   const camDot = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 12), mats.accent2);
-  camDot.position.set(0, 1.87, 0.062);
+  camDot.position.set(0, 1.9, 0.064);
   lidPivot.add(camDot);
 
-  // Center vertically
-  group.position.y = -0.75;
-  disposables.push(keyGeo, keyMat, footGeo, portGeo, screenMat);
+  group.position.y = -0.78;
+  let flashPulse = 0;
 
   return {
     group,
-    label: 'Interactive 3D · Developer Ultrabook',
-    cameraPos: [0.6, 1.55, 5.2],
-    targetY: 0.1,
-    baseTilt: { x: 0.08, y: -0.32 },
-    update(time) {
-      lidPivot.rotation.x = -0.32 + Math.sin(time * 0.9) * 0.045;
-      backBar.material.emissiveIntensity = 0.7 + Math.sin(time * 1.8) * 0.2;
+    label: 'Interactive 3D · Live Code Laptop',
+    baseTilt: { x: 0.08, y: -0.28 },
+    update(time, dt = 0.016) {
+      const targetLid = -0.26 + lidOffset + Math.sin(time * 0.85) * 0.025;
+      lidPivot.rotation.x = THREE.MathUtils.damp(lidPivot.rotation.x, targetLid, 6, dt);
+      flashPulse = Math.max(0, flashPulse - dt * 2.4);
+      backBar.material.emissiveIntensity = 0.72 + flashPulse * 0.9 + Math.sin(time * 1.8) * 0.14;
+    },
+    setLaptopState(nextState) {
+      const prevRun = lastScreenState.runCount;
+      lastScreenState = nextState;
+      drawLaptopScreen(screenBundle.canvas, curPalette, lastScreenState);
+      screenBundle.texture.needsUpdate = true;
+      if (nextState.runCount !== prevRun) {
+        flashPulse = 1;
+      }
+    },
+    setLidOffset(rad) {
+      lidOffset = rad;
     },
     applyTheme(nextPalette) {
+      curPalette = nextPalette;
       applyPaletteToBase(mats, nextPalette);
       keyColor.set(nextPalette.accent);
       highlightKeyIndices.forEach((kIdx) => keys.setColorAt(kIdx, keyColor));
       if (keys.instanceColor) keys.instanceColor.needsUpdate = true;
-      const nextTex = createLaptopScreenTexture(renderer, nextPalette);
-      screenMat.map = nextTex;
-      screenMat.needsUpdate = true;
-      screenTex.dispose();
-      screenTex = nextTex;
+      drawLaptopScreen(screenBundle.canvas, curPalette, lastScreenState);
+      screenBundle.texture.needsUpdate = true;
     },
     dispose() {
-      screenTex.dispose();
-      disposables.forEach((d) => d.dispose());
+      screenBundle.texture.dispose();
     },
   };
 }
 
 /* --------------------------------------------------------------------------
-   EVENTS — Mirrorless Cinema Camera
+   EVENTS — Mirrorless Cinema Camera with real photo articulating LCD
    -------------------------------------------------------------------------- */
-export function buildCameraDevice(renderer, palette) {
+export function buildCameraDevice(renderer, palette, initialData = {}) {
   const group = new THREE.Group();
   const mats = makeBaseMaterials(palette);
+  let curPalette = palette;
+  let lastPhotoState = initialData.camera || { index: 0, total: 5, title: 'SDC Events', imageEl: null };
 
-  // Main magnesium body
-  const body = makeRoundedSlab(2.35, 1.48, 0.16, 0.92, mats.body, 0.04);
+  // Main magnesium alloy body
+  const body = makeRoundedSlab(2.38, 1.5, 0.16, 0.94, mats.body, 0.042);
   body.position.set(0, 0.8, 0);
   group.add(body);
 
-  // Sculpted handgrip on right
-  const grip = makeRoundedSlab(0.58, 1.38, 0.22, 0.48, mats.bodyDark, 0.045);
+  // Sculpted textured handgrip
+  const grip = makeRoundedSlab(0.6, 1.4, 0.22, 0.5, mats.bodyDark, 0.048);
   grip.position.set(1.06, 0.78, 0.46);
   group.add(grip);
 
-  // Top EVF pentaprism hump
-  const evf = makeRoundedSlab(0.92, 0.44, 0.08, 0.68, mats.body, 0.03);
+  // Top pentaprism EVF hump
+  const evf = makeRoundedSlab(0.94, 0.46, 0.08, 0.7, mats.body, 0.032);
   evf.position.set(-0.08, 1.66, -0.04);
   group.add(evf);
 
-  // Hot-shoe metallic rail
-  const shoe = makeRoundedSlab(0.46, 0.08, 0.02, 0.42, mats.metal, 0.01);
-  shoe.position.set(-0.08, 1.92, -0.02);
+  // Hot-shoe metallic rail + brass electrical contacts
+  const shoe = makeRoundedSlab(0.48, 0.08, 0.02, 0.44, mats.metal, 0.01);
+  shoe.position.set(-0.08, 1.93, -0.02);
   group.add(shoe);
+  const pinGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10);
+  [-0.08, 0, 0.08].forEach((px) => {
+    const pin = new THREE.Mesh(pinGeo, mats.brass);
+    pin.position.set(-0.08 + px, 1.98, 0.02);
+    group.add(pin);
+  });
 
-  // Top machined dials
-  const dialGeo = new THREE.CylinderGeometry(0.24, 0.26, 0.2, 28);
-  const modeDial = new THREE.Mesh(dialGeo, mats.metal);
+  // Top machined dials + shutter button
+  const modeDial = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.2, 32), mats.metal);
   modeDial.position.set(-0.78, 1.62, -0.08);
   modeDial.castShadow = true;
   group.add(modeDial);
 
-  const shutterRing = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.16, 24), mats.accent);
+  const shutterRing = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.185, 0.16, 24), mats.accent);
   shutterRing.position.set(0.92, 1.6, 0.22);
   group.add(shutterRing);
 
-  const shutterBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.1, 20), mats.metal);
+  const shutterBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.11, 20), mats.metal);
   shutterBtn.position.set(0.92, 1.72, 0.22);
   group.add(shutterBtn);
 
-  // Multi-element lens barrel assembly
+  // Multi-element lens barrel
   const lensGroup = new THREE.Group();
-  lensGroup.position.set(-0.05, 0.78, 0.5);
+  lensGroup.position.set(-0.04, 0.78, 0.5);
   group.add(lensGroup);
 
-  const mountRing = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.14, 36), mats.metal);
+  const mountRing = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.14, 36), mats.metal);
   mountRing.rotation.x = Math.PI / 2;
   mountRing.position.z = 0.08;
   lensGroup.add(mountRing);
 
-  const barrel1 = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.64, 0.54, 36), mats.bodyDark);
+  const barrel1 = new THREE.Mesh(new THREE.CylinderGeometry(0.63, 0.65, 0.54, 36), mats.bodyDark);
   barrel1.rotation.x = Math.PI / 2;
   barrel1.position.z = 0.4;
   barrel1.castShadow = true;
   lensGroup.add(barrel1);
 
-  const accentRing = new THREE.Mesh(new THREE.TorusGeometry(0.625, 0.025, 12, 48), mats.accent);
+  const accentRing = new THREE.Mesh(new THREE.TorusGeometry(0.635, 0.024, 12, 48), mats.accent);
   accentRing.position.z = 0.64;
   lensGroup.add(accentRing);
 
@@ -310,7 +365,6 @@ export function buildCameraDevice(renderer, palette) {
   focusRing.rotation.x = Math.PI / 2;
   focusPivot.add(focusRing);
 
-  // Ribbed focus grip markers via InstancedMesh
   const ribGeo = new THREE.BoxGeometry(0.025, 0.03, 0.36);
   const ribs = new THREE.InstancedMesh(ribGeo, mats.metal, 28);
   const dummy = new THREE.Object3D();
@@ -325,7 +379,6 @@ export function buildCameraDevice(renderer, palette) {
   ribs.computeBoundingSphere();
   focusPivot.add(ribs);
 
-  // Front inner barrel & optical glass element
   const innerRim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, 0.16, 36), mats.bodyDark);
   innerRim.rotation.x = Math.PI / 2;
   innerRim.position.z = 1.22;
@@ -339,462 +392,863 @@ export function buildCameraDevice(renderer, palette) {
     new THREE.SphereGeometry(0.48, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.38),
     new THREE.MeshPhysicalMaterial({
       color: palette.accent2,
-      metalness: 0.25,
-      roughness: 0.05,
+      metalness: 0.28,
+      roughness: 0.04,
       clearcoat: 1.0,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.64,
     })
   );
   lensGlass.rotation.x = Math.PI / 2;
   lensGlass.position.z = 0.96;
   lensGroup.add(lensGlass);
 
-  // Articulated side LCD screen showing viewfinder texture
+  // Larger angled flip-out LCD showing actual event photos
   const lcdPivot = new THREE.Group();
-  lcdPivot.position.set(-1.24, 0.78, 0.05);
-  lcdPivot.rotation.y = 0.36;
+  lcdPivot.position.set(-1.26, 0.78, 0.12);
+  lcdPivot.rotation.y = 0.44;
   group.add(lcdPivot);
 
-  const lcdShell = makeRoundedSlab(1.18, 0.82, 0.05, 0.06, mats.bodyDark, 0.018);
-  lcdShell.position.set(-0.62, 0, 0);
+  const lcdShell = makeRoundedSlab(1.56, 1.06, 0.06, 0.065, mats.bodyDark, 0.02);
+  lcdShell.position.set(-0.82, 0, 0);
   lcdPivot.add(lcdShell);
 
-  let lcdTex = createCameraLcdTexture(renderer, palette);
-  const lcdMat = new THREE.MeshBasicMaterial({ map: lcdTex });
-  const lcdPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.7), lcdMat);
-  lcdPlane.position.set(-0.62, 0, 0.052);
+  const lcdBundle = createCameraLcdBundle(renderer, palette, lastPhotoState);
+  const lcdMat = new THREE.MeshBasicMaterial({ map: lcdBundle.texture });
+  const lcdPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.94), lcdMat);
+  lcdPlane.position.set(-0.82, 0, 0.056);
   lcdPivot.add(lcdPlane);
 
-  // Recording LED indicator
-  const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), mats.accent);
-  recLed.position.set(0.88, 1.24, 0.52);
+  const recLed = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 16), mats.accent2);
+  recLed.position.set(0.88, 1.24, 0.54);
   group.add(recLed);
 
-  group.position.y = -0.85;
+  group.position.y = -0.82;
+  let shutterBounce = 0;
 
   return {
     group,
     label: 'Interactive 3D · Cinema Camera',
-    cameraPos: [0.55, 1.35, 5.2],
-    targetY: 0.05,
-    baseTilt: { x: 0.05, y: -0.35 },
-    update(time) {
-      focusPivot.rotation.z = Math.sin(time * 0.7) * 0.16;
-      lcdPivot.rotation.y = 0.34 + Math.sin(time * 0.9) * 0.06;
-      recLed.material.emissiveIntensity = 0.65 + Math.sin(time * 3.0) * 0.4;
+    baseTilt: { x: 0.05, y: -0.26 },
+    update(time, dt = 0.016) {
+      focusPivot.rotation.z = Math.sin(time * 0.7) * 0.14 + shutterBounce * 0.25;
+      lcdPivot.rotation.y = 0.42 + Math.sin(time * 0.8) * 0.04;
+      shutterBounce = Math.max(0, shutterBounce - dt * 4.2);
+      shutterBtn.position.y = 1.72 - shutterBounce * 0.06;
+      recLed.material.emissiveIntensity = 0.65 + shutterBounce * 1.1 + Math.sin(time * 2.8) * 0.25;
+    },
+    setPhoto(photoState) {
+      lastPhotoState = photoState;
+      drawCameraLcd(lcdBundle.canvas, curPalette, lastPhotoState);
+      lcdBundle.texture.needsUpdate = true;
+    },
+    triggerShutter() {
+      shutterBounce = 1;
     },
     applyTheme(nextPalette) {
+      curPalette = nextPalette;
       applyPaletteToBase(mats, nextPalette);
       lensGlass.material.color.set(nextPalette.accent2);
-      const nextTex = createCameraLcdTexture(renderer, nextPalette);
-      lcdMat.map = nextTex;
-      lcdMat.needsUpdate = true;
-      lcdTex.dispose();
-      lcdTex = nextTex;
+      drawCameraLcd(lcdBundle.canvas, curPalette, lastPhotoState);
+      lcdBundle.texture.needsUpdate = true;
     },
     dispose() {
-      lcdTex.dispose();
-      lcdMat.dispose();
-      lensGlass.material.dispose();
+      lcdBundle.texture.dispose();
     },
   };
 }
 
 /* --------------------------------------------------------------------------
-   WORKSHOPS — Modular Macro Synth Deck
+   WORKSHOPS — Interactive 3D Algorithm Visualizer Machine
    -------------------------------------------------------------------------- */
-export function buildSynthDeckDevice(renderer, palette) {
-  const group = new THREE.Group();
-  const mats = makeBaseMaterials(palette);
+function generateSortSteps(algoType, initialArr) {
+  const a = [...initialArr];
+  const steps = [];
 
-  const deckPivot = new THREE.Group();
-  deckPivot.rotation.x = 0.42;
-  group.add(deckPivot);
-
-  // Angled aluminum enclosure
-  const chassis = makeRoundedSlab(3.3, 1.9, 0.12, 0.34, mats.metal, 0.035);
-  chassis.position.set(0, 0, 0);
-  deckPivot.add(chassis);
-
-  // Dark rubberized side cheeks
-  const cheekL = makeRoundedSlab(0.18, 2.02, 0.08, 0.44, mats.bodyDark, 0.025);
-  cheekL.position.set(-1.74, 0, 0.02);
-  const cheekR = cheekL.clone();
-  cheekR.position.x = 1.74;
-  deckPivot.add(cheekL, cheekR);
-
-  // Top face recessed bezel
-  const face = makeRoundedSlab(3.0, 1.62, 0.07, 0.02, mats.bodyDark, 0.01);
-  face.position.set(0, 0, 0.195);
-  deckPivot.add(face);
-
-  // OLED waveform display
-  let oledTex = createSynthOledTexture(renderer, palette);
-  const oledMat = new THREE.MeshBasicMaterial({ map: oledTex });
-  const oled = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.72), oledMat);
-  oled.position.set(-0.5, 0.34, 0.222);
-  deckPivot.add(oled);
-
-  // 4 rotary machined encoders
-  const knobGeo = new THREE.CylinderGeometry(0.15, 0.17, 0.22, 24);
-  const capGeo = new THREE.BoxGeometry(0.035, 0.04, 0.11);
-  const knobs = [];
-  for (let i = 0; i < 4; i++) {
-    const kGroup = new THREE.Group();
-    const x = 0.65 + (i % 2) * 0.52;
-    const y = 0.54 - Math.floor(i / 2) * 0.44;
-    kGroup.position.set(x, y, 0.26);
-    const body = new THREE.Mesh(knobGeo, i % 2 === 0 ? mats.body : mats.metal);
-    body.rotation.x = Math.PI / 2;
-    body.castShadow = true;
-    const tick = new THREE.Mesh(capGeo, i % 2 === 0 ? mats.accent : mats.accent2);
-    tick.position.set(0, 0.08, 0.095);
-    kGroup.add(body, tick);
-    deckPivot.add(kGroup);
-    knobs.push(kGroup);
-  }
-
-  // Instanced glowing tactile macro pads (8 x 2 = 16 pads)
-  const padGeo = new THREE.BoxGeometry(0.29, 0.26, 0.09);
-  const padMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    roughness: 0.42,
-    metalness: 0.22,
-    emissive: palette.accent,
-    emissiveIntensity: 0.08,
-  });
-  const pads = new THREE.InstancedMesh(padGeo, padMat, 16);
-  const dummy = new THREE.Object3D();
-  const c = new THREE.Color();
-  const accent1Pads = [];
-  const accent2Pads = [];
-  let idx = 0;
-  for (let r = 0; r < 2; r++) {
-    for (let col = 0; col < 8; col++) {
-      dummy.position.set(-1.24 + col * 0.355, -0.26 - r * 0.33, 0.24);
-      dummy.updateMatrix();
-      pads.setMatrixAt(idx, dummy.matrix);
-      if (col % 4 === 0 && r === 0) {
-        c.set(palette.accent);
-        accent1Pads.push(idx);
-      } else if (col === 5 && r === 1) {
-        c.set(palette.accent2);
-        accent2Pads.push(idx);
-      } else {
-        c.set('#3a3245');
+  if (algoType === 'selection') {
+    for (let i = 0; i < a.length - 1; i++) {
+      let minIdx = i;
+      for (let j = i + 1; j < a.length; j++) {
+        steps.push({ type: 'compare', i: minIdx, j, label: `Scan min ${a[minIdx]} vs ${a[j]}` });
+        if (a[j] < a[minIdx]) minIdx = j;
       }
-      pads.setColorAt(idx, c);
-      idx++;
+      if (minIdx !== i) {
+        [a[i], a[minIdx]] = [a[minIdx], a[i]];
+        steps.push({ type: 'swap', i, j: minIdx, label: `Swap ${a[i]} ↔ ${a[minIdx]}` });
+      }
+      steps.push({ type: 'lock', i, label: `Locked slot ${i + 1}` });
     }
+    steps.push({ type: 'lock', i: a.length - 1, label: 'Array sorted' });
+  } else if (algoType === 'insertion') {
+    steps.push({ type: 'lock', i: 0, label: 'Seed sorted prefix' });
+    for (let i = 1; i < a.length; i++) {
+      let j = i;
+      while (j > 0) {
+        steps.push({ type: 'compare', i: j - 1, j, label: `Check ${a[j - 1]} > ${a[j]}` });
+        if (a[j - 1] > a[j]) {
+          [a[j - 1], a[j]] = [a[j], a[j - 1]];
+          steps.push({ type: 'swap', i: j - 1, j, label: `Shift ${a[j - 1]} left` });
+          j--;
+        } else {
+          break;
+        }
+      }
+      steps.push({ type: 'lock', i, label: `Inserted index ${i + 1}` });
+    }
+  } else {
+    // Bubble sort
+    for (let i = 0; i < a.length - 1; i++) {
+      for (let j = 0; j < a.length - i - 1; j++) {
+        steps.push({ type: 'compare', i: j, j: j + 1, label: `Compare ${a[j]} vs ${a[j + 1]}` });
+        if (a[j] > a[j + 1]) {
+          [a[j], a[j + 1]] = [a[j + 1], a[j]];
+          steps.push({ type: 'swap', i: j, j: j + 1, label: `Swap ${a[j]} ↔ ${a[j + 1]}` });
+        }
+      }
+      steps.push({ type: 'lock', i: a.length - 1 - i, label: `Bubbled max to #${a.length - i}` });
+    }
+    steps.push({ type: 'lock', i: 0, label: 'Array sorted' });
   }
-  pads.instanceMatrix.needsUpdate = true;
-  if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
-  pads.computeBoundingSphere();
-  deckPivot.add(pads);
-
-  // Subtle top LED rail
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(2.96, 0.035, 0.035), mats.accent);
-  rail.position.set(0, 0.8, 0.21);
-  deckPivot.add(rail);
-
-  group.position.y = -0.1;
-
-  return {
-    group,
-    label: 'Interactive 3D · Modular Lab Deck',
-    cameraPos: [0.35, 1.5, 5.0],
-    targetY: -0.05,
-    baseTilt: { x: 0.05, y: -0.24 },
-    update(time) {
-      knobs.forEach((k, i) => {
-        k.rotation.z = Math.sin(time * (0.9 + i * 0.25) + i) * 0.65;
-      });
-    },
-    applyTheme(nextPalette) {
-      applyPaletteToBase(mats, nextPalette);
-      padMat.emissive.set(nextPalette.accent);
-      c.set(nextPalette.accent);
-      accent1Pads.forEach((pIdx) => pads.setColorAt(pIdx, c));
-      c.set(nextPalette.accent2);
-      accent2Pads.forEach((pIdx) => pads.setColorAt(pIdx, c));
-      if (pads.instanceColor) pads.instanceColor.needsUpdate = true;
-      const nextTex = createSynthOledTexture(renderer, nextPalette);
-      oledMat.map = nextTex;
-      oledMat.needsUpdate = true;
-      oledTex.dispose();
-      oledTex = nextTex;
-    },
-    dispose() {
-      oledTex.dispose();
-      oledMat.dispose();
-      padMat.dispose();
-    },
-  };
+  return steps;
 }
 
-/* --------------------------------------------------------------------------
-   DEPARTMENTS — Precision Server Blade Cube
-   -------------------------------------------------------------------------- */
-export function buildServerRackDevice(renderer, palette) {
+function makeShuffledValues(count = 10) {
+  const arr = Array.from({ length: count }, (_, i) => i + 1);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  // Ensure array isn't accidentally already sorted
+  if (arr.every((v, i) => v === i + 1)) {
+    [arr[0], arr[arr.length - 1]] = [arr[arr.length - 1], arr[0]];
+  }
+  return arr;
+}
+
+export function buildAlgoDevice(renderer, palette, initialData = {}) {
   const group = new THREE.Group();
   const mats = makeBaseMaterials(palette);
-  const grilleTex = createVentGrilleTexture(renderer);
-  const grilleMat = new THREE.MeshStandardMaterial({
-    map: grilleTex,
-    metalness: 0.55,
-    roughness: 0.45,
+  let curPalette = palette;
+  const onStats = initialData.onAlgoStats || null;
+
+  // Anodized plinth pedestal
+  const plinth = makeRoundedSlab(3.52, 1.48, 0.14, 0.28, mats.metal, 0.036);
+  plinth.rotation.x = Math.PI / 2;
+  plinth.position.y = -0.38;
+  group.add(plinth);
+
+  const deck = makeRoundedSlab(3.26, 1.24, 0.09, 0.05, mats.bodyDark, 0.015);
+  deck.rotation.x = Math.PI / 2;
+  deck.position.y = -0.22;
+  group.add(deck);
+
+  // Corner machined bolts on plinth
+  const boltGeo = new THREE.CylinderGeometry(0.038, 0.038, 0.04, 12);
+  [
+    [-1.56, -0.56],
+    [1.56, -0.56],
+    [-1.56, 0.56],
+    [1.56, 0.56],
+  ].forEach(([bx, bz]) => {
+    const bolt = new THREE.Mesh(boltGeo, mats.brass);
+    bolt.position.set(bx, -0.2, bz);
+    group.add(bolt);
   });
 
-  // Outer anodized tower frame
-  const tower = makeRoundedSlab(2.08, 2.55, 0.14, 1.85, mats.body, 0.04);
-  tower.position.set(0, 1.28, 0);
-  group.add(tower);
+  // Front angled OLED telemetry screen
+  const oledState = {
+    algoType: initialData.algo?.type || 'bubble',
+    comparisons: 0,
+    swaps: 0,
+    sorted: false,
+    stepLabel: 'Initialized',
+  };
+  const oledBundle = createAlgoOledBundle(renderer, palette, oledState);
+  const oledFrame = makeRoundedSlab(2.38, 0.84, 0.06, 0.06, mats.body, 0.016);
+  oledFrame.position.set(0, -0.44, 0.78);
+  oledFrame.rotation.x = -0.34;
+  group.add(oledFrame);
 
-  // Top heatsink crown
-  const crown = makeRoundedSlab(1.88, 0.14, 0.08, 1.65, mats.metal, 0.02);
-  crown.position.set(0, 2.64, 0);
-  group.add(crown);
+  const oledMat = new THREE.MeshBasicMaterial({ map: oledBundle.texture });
+  const oled = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.72), oledMat);
+  oled.position.set(0, -0.428, 0.822);
+  oled.rotation.x = -0.34;
+  group.add(oled);
 
-  // 4 stacked hot-swap blade modules
-  const ledGeo = new THREE.BoxGeometry(0.08, 0.04, 0.04);
-  const ledMeshes = [];
-  for (let i = 0; i < 4; i++) {
-    const y = 0.48 + i * 0.55;
-    const face = makeRoundedSlab(1.82, 0.44, 0.04, 0.08, mats.bodyDark, 0.015);
-    face.position.set(0, y, 0.94);
-    group.add(face);
-
-    const vent = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.28), grilleMat);
-    vent.position.set(-0.22, y, 0.996);
-    group.add(vent);
-
-    // Machined blade pull handle
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 12), mats.metal);
-    handle.position.set(0.68, y, 1.03);
-    group.add(handle);
-
-    // Two LEDs per blade
-    const l1 = new THREE.Mesh(ledGeo, i % 2 === 0 ? mats.accent : mats.accent2);
-    l1.position.set(0.46, y + 0.07, 1.0);
-    const l2 = new THREE.Mesh(ledGeo, mats.metal);
-    l2.position.set(0.46, y - 0.05, 1.0);
-    group.add(l1, l2);
-    ledMeshes.push(l1);
+  // 10 3D beveled sorting pillars
+  const barCount = 10;
+  const barGeo = new THREE.BoxGeometry(0.22, 1.0, 0.28);
+  const capGeo = new THREE.BoxGeometry(0.24, 0.045, 0.3);
+  const bars = [];
+  const barMats = [];
+  for (let i = 0; i < barCount; i++) {
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: palette.body,
+      emissive: palette.accent,
+      emissiveIntensity: 0.06,
+      metalness: 0.48,
+      roughness: 0.28,
+      clearcoat: 0.55,
+    });
+    const pillar = new THREE.Group();
+    const body = new THREE.Mesh(barGeo, mat);
+    body.position.y = 0.5;
+    body.castShadow = true;
+    const cap = new THREE.Mesh(capGeo, mats.metal);
+    cap.position.y = 1.0;
+    pillar.add(body, cap);
+    group.add(pillar);
+    bars.push(pillar);
+    barMats.push(mat);
   }
 
-  // Braided fiber patch cables on the right front side using TubeGeometry
-  const curve1 = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.46, 2.13, 1.02),
-    new THREE.Vector3(1.18, 1.98, 1.15),
-    new THREE.Vector3(1.22, 1.25, 0.95),
-    new THREE.Vector3(0.46, 1.03, 1.02),
-  ]);
-  const cable1 = new THREE.Mesh(new THREE.TubeGeometry(curve1, 32, 0.036, 10, false), mats.accent);
-  const curve2 = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.46, 1.58, 1.02),
-    new THREE.Vector3(1.28, 1.42, 0.8),
-    new THREE.Vector3(1.26, 0.7, 0.82),
-    new THREE.Vector3(0.46, 0.48, 1.02),
-  ]);
-  const cable2 = new THREE.Mesh(new THREE.TubeGeometry(curve2, 32, 0.032, 10, false), mats.accent2);
-  group.add(cable1, cable2);
+  // Orbiting glowing graph node constellation behind/above the bars
+  const nodeGroup = new THREE.Group();
+  nodeGroup.position.set(0, 1.48, -0.58);
+  group.add(nodeGroup);
 
-  // Side accent vertical ribs
-  const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 2.1, 0.14), mats.accent);
-  sideRail.position.set(-1.07, 1.28, 0.65);
-  group.add(sideRail);
+  const graphPositions = [
+    [-1.1, 0.1, 0],
+    [-0.55, 0.42, 0.22],
+    [0, -0.1, 0.15],
+    [0.62, 0.38, -0.12],
+    [1.15, 0.02, 0.08],
+    [0.05, 0.55, -0.25],
+  ];
+  const nodeGeo = new THREE.OctahedronGeometry(0.085, 0);
+  const nodeMeshes = graphPositions.map(([x, y, z], i) => {
+    const m = new THREE.Mesh(nodeGeo, i % 2 === 0 ? mats.accent : mats.accent2);
+    m.position.set(x, y, z);
+    nodeGroup.add(m);
+    return m;
+  });
 
-  group.position.y = -1.25;
+  const edgePairs = [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 4],
+    [1, 5],
+    [5, 3],
+    [0, 2],
+  ];
+  const edgePts = [];
+  edgePairs.forEach(([a, b]) => {
+    edgePts.push(...graphPositions[a], ...graphPositions[b]);
+  });
+  const edgeGeo = new THREE.BufferGeometry();
+  edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePts, 3));
+  const edgeMat = new THREE.LineBasicMaterial({ color: palette.accent, transparent: true, opacity: 0.45 });
+  const edges = new THREE.LineSegments(edgeGeo, edgeMat);
+  nodeGroup.add(edges);
+
+  // Subtle side gantry rails framing the machine
+  const railGeo = new THREE.CylinderGeometry(0.032, 0.032, 1.65, 16);
+  const railL = new THREE.Mesh(railGeo, mats.metal);
+  railL.position.set(-1.58, 0.58, -0.35);
+  const railR = railL.clone();
+  railR.position.x = 1.58;
+  group.add(railL, railR);
+
+  // Sorting simulation state
+  let values = makeShuffledValues(barCount);
+  let barOrder = Array.from({ length: barCount }, (_, i) => i); // slot -> original bar mesh idx
+  let algoType = oledState.algoType;
+  let running = initialData.algo?.running ?? true;
+  let speed = initialData.algo?.speed ?? 1;
+  let steps = generateSortSteps(algoType, values);
+  let stepPtr = 0;
+  let stepAccum = 0;
+  let activePair = [-1, -1];
+  let activeType = 'idle';
+  let lockedSlots = new Set();
+  let comparisons = 0;
+  let swaps = 0;
+  let sorted = false;
+  let stepLabel = 'Ready';
+  let lastCmdId = initialData.algo?.commandId ?? 0;
+
+  function syncOledAndReport() {
+    drawAlgoOled(oledBundle.canvas, curPalette, {
+      algoType,
+      comparisons,
+      swaps,
+      sorted,
+      stepLabel,
+    });
+    oledBundle.texture.needsUpdate = true;
+    onStats?.({ comparisons, swaps, sorted, stepLabel });
+  }
+
+  function resetBars(newArr) {
+    values = [...newArr];
+    barOrder = Array.from({ length: barCount }, (_, i) => i);
+    steps = generateSortSteps(algoType, values);
+    stepPtr = 0;
+    stepAccum = 0;
+    activePair = [-1, -1];
+    activeType = 'idle';
+    lockedSlots = new Set();
+    comparisons = 0;
+    swaps = 0;
+    sorted = false;
+    stepLabel = `Loaded ${algoType} sort`;
+    bars.forEach((p, idx) => {
+      p.scale.y = 0.25 + (values[idx] / barCount) * 1.48;
+      p.position.x = -1.26 + idx * 0.28;
+      p.position.y = -0.18;
+    });
+    syncOledAndReport();
+  }
+
+  function executeNextStep() {
+    if (stepPtr >= steps.length) {
+      sorted = true;
+      activePair = [-1, -1];
+      activeType = 'sorted';
+      stepLabel = 'Sorted · click Shuffle';
+      syncOledAndReport();
+      return;
+    }
+    const s = steps[stepPtr++];
+    stepLabel = s.label;
+    if (s.type === 'compare') {
+      comparisons++;
+      activePair = [s.i, s.j];
+      activeType = 'compare';
+    } else if (s.type === 'swap') {
+      swaps++;
+      [values[s.i], values[s.j]] = [values[s.j], values[s.i]];
+      [barOrder[s.i], barOrder[s.j]] = [barOrder[s.j], barOrder[s.i]];
+      activePair = [s.i, s.j];
+      activeType = 'swap';
+    } else if (s.type === 'lock') {
+      lockedSlots.add(s.i);
+      activePair = [s.i, -1];
+      activeType = 'lock';
+      if (lockedSlots.size >= barCount) {
+        sorted = true;
+      }
+    }
+    syncOledAndReport();
+  }
+
+  resetBars(values);
+  group.position.y = -0.05;
 
   return {
     group,
-    label: 'Interactive 3D · Modular Server Node',
-    cameraPos: [0.8, 1.15, 5.2],
-    targetY: 0.05,
-    baseTilt: { x: 0.04, y: -0.45 },
-    update(time) {
-      ledMeshes.forEach((led, i) => {
-        led.scale.x = 0.85 + Math.sin(time * 2.4 + i * 1.4) * 0.25;
+    label: 'Interactive 3D · Algorithm Machine',
+    baseTilt: { x: 0.14, y: -0.22 },
+    update(time, dt = 0.016) {
+      // Advance algorithm step timer
+      if (running && !sorted) {
+        stepAccum += dt * speed;
+        const interval = 0.42;
+        if (stepAccum >= interval) {
+          stepAccum -= interval;
+          executeNextStep();
+        }
+      }
+
+      // Smoothly position each bar mesh in its current sorted slot and tint by state
+      for (let slot = 0; slot < barCount; slot++) {
+        const meshIdx = barOrder[slot];
+        const pillar = bars[meshIdx];
+        const mat = barMats[meshIdx];
+        const targetX = -1.26 + slot * 0.28;
+        const targetScaleY = 0.26 + (values[slot] / barCount) * 1.48;
+
+        pillar.position.x = THREE.MathUtils.damp(pillar.position.x, targetX, 11, dt);
+        pillar.scale.y = THREE.MathUtils.damp(pillar.scale.y, targetScaleY, 10, dt);
+
+        const isActive = activePair[0] === slot || activePair[1] === slot;
+        const isLocked = sorted || lockedSlots.has(slot);
+
+        if (isActive && activeType === 'swap') {
+          mat.color.set(curPalette.accent2);
+          mat.emissive.set(curPalette.accent2);
+          mat.emissiveIntensity = 0.85;
+          pillar.position.y = THREE.MathUtils.damp(pillar.position.y, -0.06, 12, dt);
+        } else if (isActive && activeType === 'compare') {
+          mat.color.set(curPalette.accent);
+          mat.emissive.set(curPalette.accent);
+          mat.emissiveIntensity = 0.72;
+          pillar.position.y = THREE.MathUtils.damp(pillar.position.y, -0.1, 12, dt);
+        } else if (isLocked) {
+          mat.color.set('#34d399');
+          mat.emissive.set('#10b981');
+          mat.emissiveIntensity = 0.28;
+          pillar.position.y = THREE.MathUtils.damp(pillar.position.y, -0.18, 10, dt);
+        } else {
+          mat.color.set(curPalette.body);
+          mat.emissive.set(curPalette.accent);
+          mat.emissiveIntensity = 0.08;
+          pillar.position.y = THREE.MathUtils.damp(pillar.position.y, -0.18, 10, dt);
+        }
+      }
+
+      // Gently animate orbiting graph constellation
+      nodeGroup.rotation.y = Math.sin(time * 0.45) * 0.25;
+      nodeMeshes.forEach((n, i) => {
+        n.rotation.y += dt * (0.9 + i * 0.12);
+        n.position.y = graphPositions[i][1] + Math.sin(time * 1.4 + i) * 0.06;
       });
     },
+    setAlgoState(next) {
+      if (next.type && next.type !== algoType) {
+        algoType = next.type;
+        resetBars(makeShuffledValues(barCount));
+      }
+      if (typeof next.running === 'boolean') running = next.running;
+      if (typeof next.speed === 'number') speed = next.speed;
+      if (next.command && next.command.id !== lastCmdId) {
+        lastCmdId = next.command.id;
+        if (next.command.type === 'shuffle') {
+          resetBars(makeShuffledValues(barCount));
+        } else if (next.command.type === 'step') {
+          running = false;
+          executeNextStep();
+        } else if (next.command.type === 'reset') {
+          resetBars(values);
+        }
+      }
+    },
     applyTheme(nextPalette) {
+      curPalette = nextPalette;
       applyPaletteToBase(mats, nextPalette);
+      edgeMat.color.set(nextPalette.accent);
+      syncOledAndReport();
     },
     dispose() {
-      grilleTex.dispose();
-      grilleMat.dispose();
+      oledBundle.texture.dispose();
     },
   };
 }
 
 /* --------------------------------------------------------------------------
-   PANEL — Curved Studio Ultrawide Monitor
+   DEPARTMENTS — 6-Pod Hexagonal Orbital Department Core
    -------------------------------------------------------------------------- */
-export function buildUltrawideMonitorDevice(renderer, palette) {
+export function buildDeptCarouselDevice(renderer, palette, initialData = {}) {
   const group = new THREE.Group();
   const mats = makeBaseMaterials(palette);
+  let curPalette = palette;
+  const deptList = Array.isArray(initialData.departments) && initialData.departments.length
+    ? initialData.departments.slice(0, 6)
+    : Array.from({ length: 6 }, (_, i) => ({ name: `Department ${i + 1}`, lead: 'Lead', coleads: [] }));
 
-  // Heavy machined base plate
-  const basePlate = makeRoundedSlab(1.55, 1.02, 0.14, 0.07, mats.metal, 0.02);
+  let selectedBlade = Math.max(0, Math.min(deptList.length - 1, initialData.selectedBlade ?? 0));
+
+  // Precision CNC hexagonal base pedestal
+  const hexBase = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.58, 0.24, 6), mats.metal);
+  hexBase.position.y = -0.96;
+  hexBase.castShadow = true;
+  hexBase.receiveShadow = true;
+  group.add(hexBase);
+
+  const hexCollar = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.24, 0.14, 6), mats.bodyDark);
+  hexCollar.position.y = -0.78;
+  group.add(hexCollar);
+
+  const glowRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.022, 12, 6), mats.accent);
+  glowRing.rotation.x = Math.PI / 2;
+  glowRing.position.y = -0.76;
+  group.add(glowRing);
+
+  // Brass corner anchor bolts on hexagonal plinth
+  const boltGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.04, 12);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const b = new THREE.Mesh(boltGeo, mats.brass);
+    b.position.set(Math.cos(a) * 1.32, -0.83, Math.sin(a) * 1.32);
+    group.add(b);
+  }
+
+  // Central floating crystal prism core + dual counter-rotating gyro rings
+  const coreGroup = new THREE.Group();
+  coreGroup.position.y = 0.2;
+  group.add(coreGroup);
+
+  const corePrism = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.42, 0),
+    new THREE.MeshPhysicalMaterial({
+      color: palette.accent,
+      emissive: palette.accent,
+      emissiveIntensity: 0.72,
+      metalness: 0.35,
+      roughness: 0.14,
+      clearcoat: 1.0,
+    })
+  );
+  coreGroup.add(corePrism);
+
+  const gyroOuter = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.018, 12, 64), mats.metal);
+  gyroOuter.rotation.x = Math.PI * 0.36;
+  coreGroup.add(gyroOuter);
+
+  const gyroInner = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.015, 12, 48), mats.accent2);
+  gyroInner.rotation.y = Math.PI * 0.28;
+  coreGroup.add(gyroInner);
+
+  // Vertical laser spine linking pedestal to floating core
+  const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.05, 12), mats.accent);
+  spine.position.y = -0.3;
+  group.add(spine);
+
+  // Rotating 6-pod department carousel
+  const carousel = new THREE.Group();
+  group.add(carousel);
+
+  const radius = 1.56;
+  const pods = [];
+  const podBundles = [];
+  const conduitMats = [];
+  const podLightMats = [];
+
+  deptList.forEach((dept, i) => {
+    const angle = (i / deptList.length) * Math.PI * 2;
+    const arm = new THREE.Group();
+    arm.rotation.y = angle;
+    carousel.add(arm);
+
+    const podPivot = new THREE.Group();
+    podPivot.position.set(0, 0.18, radius);
+    arm.add(podPivot);
+
+    // Angled anodized aluminum display pod chassis
+    const shell = makeRoundedSlab(1.16, 0.74, 0.06, 0.065, mats.body, 0.018);
+    podPivot.add(shell);
+
+    const bezel = makeRoundedSlab(1.08, 0.66, 0.04, 0.016, mats.bodyDark, 0.008);
+    bezel.position.z = 0.048;
+    podPivot.add(bezel);
+
+    // Holographic CanvasTexture showing department name, lead, and co-leads
+    const deptState = {
+      index: i,
+      name: dept.name,
+      lead: dept.lead,
+      coleads: dept.coleads || [],
+      active: i === selectedBlade,
+    };
+    const bundle = createDeptPodBundle(renderer, curPalette, deptState);
+    const screenMat = new THREE.MeshBasicMaterial({ map: bundle.texture });
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.6), screenMat);
+    screen.position.z = 0.066;
+    podPivot.add(screen);
+
+    // Top active accent bar on each pod
+    const topLedMat = new THREE.MeshStandardMaterial({
+      color: i % 2 === 0 ? palette.accent : palette.accent2,
+      emissive: i % 2 === 0 ? palette.accent : palette.accent2,
+      emissiveIntensity: i === selectedBlade ? 1.8 : 0.35,
+      roughness: 0.25,
+    });
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.032, 0.03), topLedMat);
+    topBar.position.set(0, 0.4, 0.035);
+    podPivot.add(topBar);
+
+    // Curved fiber-optic conduit connecting core hub to pod base
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.74, 0.56),
+      new THREE.Vector3(0, -0.45, 1.12),
+      new THREE.Vector3(0, -0.15, 1.46),
+    ]);
+    const conduitMat = new THREE.MeshStandardMaterial({
+      color: i === selectedBlade ? palette.accent : palette.bodyDark,
+      emissive: palette.accent,
+      emissiveIntensity: i === selectedBlade ? 1.1 : 0.08,
+      roughness: 0.35,
+    });
+    const conduit = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.022, 8, false), conduitMat);
+    arm.add(conduit);
+
+    pods.push(podPivot);
+    podBundles.push({ bundle, dept });
+    conduitMats.push(conduitMat);
+    podLightMats.push(topLedMat);
+  });
+
+  function refreshPods() {
+    podBundles.forEach(({ bundle, dept }, i) => {
+      drawDeptPodScreen(bundle.canvas, curPalette, {
+        index: i,
+        name: dept.name,
+        lead: dept.lead,
+        coleads: dept.coleads || [],
+        active: i === selectedBlade,
+      });
+      bundle.texture.needsUpdate = true;
+    });
+  }
+
+  let targetCarouselY = -(selectedBlade / deptList.length) * Math.PI * 2;
+  group.position.y = 0.08;
+
+  return {
+    group,
+    label: 'Interactive 3D · Department Orbit Hub',
+    baseTilt: { x: 0.14, y: 0 },
+    update(time, dt = 0.016) {
+      // Smooth shortest-angle rotation to bring selected department pod straight to front
+      carousel.rotation.y = THREE.MathUtils.damp(carousel.rotation.y, targetCarouselY, 5.2, dt);
+
+      // Animate central spinning core prism & counter-rotating gyro rings
+      corePrism.rotation.y += dt * 0.8;
+      corePrism.rotation.x = Math.sin(time * 0.9) * 0.25;
+      gyroOuter.rotation.z += dt * 0.55;
+      gyroInner.rotation.x -= dt * 0.72;
+      coreGroup.position.y = 0.2 + Math.sin(time * 1.4) * 0.06;
+
+      // Highlight and gently pull forward the active department pod
+      pods.forEach((pod, i) => {
+        const isSel = i === selectedBlade;
+        const targetZ = isSel ? radius + 0.3 : radius;
+        const targetY = isSel ? 0.28 + Math.sin(time * 1.8) * 0.04 : 0.14 + Math.sin(time * 1.1 + i) * 0.03;
+        const targetScale = isSel ? 1.12 : 0.94;
+        pod.position.z = THREE.MathUtils.damp(pod.position.z, targetZ, 6.2, dt);
+        pod.position.y = THREE.MathUtils.damp(pod.position.y, targetY, 6.2, dt);
+        const curS = THREE.MathUtils.damp(pod.scale.x, targetScale, 6.5, dt);
+        pod.scale.setScalar(curS);
+
+        conduitMats[i].emissiveIntensity = isSel ? 1.2 + Math.sin(time * 3.5) * 0.35 : 0.06;
+        conduitMats[i].color.set(isSel ? curPalette.accent : curPalette.bodyDark);
+        podLightMats[i].emissiveIntensity = isSel ? 1.7 + Math.sin(time * 4.0) * 0.3 : 0.28;
+      });
+    },
+    setSelectedBlade(idx) {
+      const next = Math.max(0, Math.min(deptList.length - 1, idx));
+      if (next === selectedBlade) return;
+      selectedBlade = next;
+      // Rotate via shortest angular path
+      const rawTarget = -(selectedBlade / deptList.length) * Math.PI * 2;
+      let diff = rawTarget - targetCarouselY;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      targetCarouselY += diff;
+      refreshPods();
+    },
+    applyTheme(nextPalette) {
+      curPalette = nextPalette;
+      applyPaletteToBase(mats, nextPalette);
+      corePrism.material.color.set(nextPalette.accent);
+      corePrism.material.emissive.set(nextPalette.accent);
+      conduitMats.forEach((m) => m.emissive.set(nextPalette.accent));
+      podLightMats.forEach((m, i) => {
+        const col = i % 2 === 0 ? nextPalette.accent : nextPalette.accent2;
+        m.color.set(col);
+        m.emissive.set(col);
+      });
+      refreshPods();
+    },
+    dispose() {
+      podBundles.forEach(({ bundle }) => bundle.texture.dispose());
+    },
+  };
+}
+
+/* --------------------------------------------------------------------------
+   PANEL — Curved Studio Ultrawide Monitor with Deep Pannable Org Tree
+   -------------------------------------------------------------------------- */
+export function buildUltrawideMonitorDevice(renderer, palette, initialData = {}) {
+  const group = new THREE.Group();
+  const mats = makeBaseMaterials(palette);
+  let curPalette = palette;
+  let lastTreeState = initialData.panel || { view: 'full', scroll: 0, panel: [], departments: [] };
+
+  // Machined aluminum base plate
+  const basePlate = makeRoundedSlab(1.58, 1.04, 0.14, 0.072, mats.metal, 0.02);
   basePlate.rotation.x = Math.PI / 2;
   basePlate.position.set(0, 0.05, 0);
   group.add(basePlate);
 
-  // Ergonomic vertical column
-  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.38, 24), mats.body);
+  // Vertical column + VESA yoke
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.145, 1.4, 24), mats.body);
   stand.position.set(0, 0.72, -0.26);
   stand.rotation.x = 0.08;
   stand.castShadow = true;
   group.add(stand);
 
-  // Arm yoke
-  const yoke = makeRoundedSlab(0.46, 0.36, 0.06, 0.22, mats.metal, 0.02);
-  yoke.position.set(0, 1.34, -0.18);
+  const yoke = makeRoundedSlab(0.48, 0.38, 0.06, 0.24, mats.metal, 0.02);
+  yoke.position.set(0, 1.36, -0.18);
   group.add(yoke);
 
-  // Display pivot
   const head = new THREE.Group();
-  head.position.set(0, 1.42, -0.02);
+  head.position.set(0, 1.44, -0.02);
   group.add(head);
 
-  // Ultrawide slim housing
-  const panelShell = makeRoundedSlab(3.55, 1.48, 0.08, 0.08, mats.body, 0.028);
+  const panelShell = makeRoundedSlab(3.62, 1.54, 0.08, 0.085, mats.body, 0.028);
   head.add(panelShell);
 
-  // Glass bezel
-  const bezel = makeRoundedSlab(3.44, 1.36, 0.05, 0.018, mats.bodyDark, 0.01);
-  bezel.position.z = 0.062;
+  const bezel = makeRoundedSlab(3.5, 1.42, 0.05, 0.018, mats.bodyDark, 0.01);
+  bezel.position.z = 0.064;
   head.add(bezel);
 
-  // Live org chart canvas screen
-  let screenTex = createMonitorOrgTexture(renderer, palette);
-  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.26, 1.24), screenMat);
-  screen.position.z = 0.084;
+  // Live deep org tree screen
+  const screenBundle = createMonitorOrgBundle(renderer, palette, lastTreeState);
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenBundle.texture });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(3.34, 1.3), screenMat);
+  screen.position.z = 0.088;
   head.add(screen);
 
-  // Ambient bias-light bar behind monitor
-  const biasBar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 0.04), mats.accent);
-  biasBar.position.set(0, 0, -0.09);
+  // Rear bias light bar + side accent trims
+  const biasBar = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.065, 0.04), mats.accent);
+  biasBar.position.set(0, 0, -0.095);
   head.add(biasBar);
 
-  // Subtle webcam sensor pod on top edge
+  const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.9, 0.03), mats.accent2);
+  sideL.position.set(-1.82, 0, 0.04);
+  const sideR = sideL.clone();
+  sideR.position.x = 1.82;
+  head.add(sideL, sideR);
+
+  // Webcam pod on top edge
   const camPod = makeRoundedSlab(0.32, 0.09, 0.03, 0.14, mats.bodyDark, 0.012);
-  camPod.position.set(0, 0.78, 0.02);
+  camPod.position.set(0, 0.81, 0.02);
   head.add(camPod);
 
   group.position.y = -1.0;
 
   return {
     group,
-    label: 'Interactive 3D · Studio Display',
-    cameraPos: [0.45, 0.85, 5.1],
-    targetY: 0.15,
-    baseTilt: { x: 0.03, y: -0.22 },
+    label: 'Interactive 3D · Org Tree Display',
+    baseTilt: { x: 0.03, y: -0.18 },
     update(time) {
-      head.rotation.x = Math.sin(time * 0.75) * 0.035;
-      biasBar.material.emissiveIntensity = 0.75 + Math.sin(time * 1.5) * 0.2;
+      head.rotation.x = Math.sin(time * 0.72) * 0.028;
+      biasBar.material.emissiveIntensity = 0.78 + Math.sin(time * 1.5) * 0.18;
+    },
+    setPanelTree(nextState) {
+      lastTreeState = { ...lastTreeState, ...nextState };
+      drawMonitorOrgTexture(screenBundle.canvas, curPalette, lastTreeState);
+      screenBundle.texture.needsUpdate = true;
     },
     applyTheme(nextPalette) {
+      curPalette = nextPalette;
       applyPaletteToBase(mats, nextPalette);
-      const nextTex = createMonitorOrgTexture(renderer, nextPalette);
-      screenMat.map = nextTex;
-      screenMat.needsUpdate = true;
-      screenTex.dispose();
-      screenTex = nextTex;
+      drawMonitorOrgTexture(screenBundle.canvas, curPalette, lastTreeState);
+      screenBundle.texture.needsUpdate = true;
     },
     dispose() {
-      screenTex.dispose();
-      screenMat.dispose();
+      screenBundle.texture.dispose();
     },
   };
 }
 
 /* --------------------------------------------------------------------------
-   JOIN — Titanium Dev Handheld Smartphone
+   JOIN — Titanium Dev Handheld Smartphone (live form mirror + flip)
    -------------------------------------------------------------------------- */
-export function buildHandheldPhoneDevice(renderer, palette) {
+export function buildHandheldPhoneDevice(renderer, palette, initialData = {}) {
   const group = new THREE.Group();
   const mats = makeBaseMaterials(palette);
+  let curPalette = palette;
+  let lastFormState = initialData.joinPreview || {};
+  let flipped = Boolean(initialData.phoneFlipped);
+
+  const flipPivot = new THREE.Group();
+  group.add(flipPivot);
 
   // Titanium frame
-  const body = makeRoundedSlab(1.48, 2.94, 0.24, 0.18, mats.metal, 0.03);
+  const body = makeRoundedSlab(1.5, 2.96, 0.24, 0.18, mats.metal, 0.032);
   body.position.set(0, 1.48, 0);
-  group.add(body);
+  flipPivot.add(body);
+
+  // Subtle side antenna band slits
+  const bandGeo = new THREE.BoxGeometry(1.58, 0.025, 0.16);
+  [0.52, 2.44].forEach((by) => {
+    const band = new THREE.Mesh(bandGeo, mats.bodyDark);
+    band.position.set(0, by, 0);
+    flipPivot.add(band);
+  });
 
   // Front glass bezel
-  const frontBezel = makeRoundedSlab(1.38, 2.84, 0.2, 0.02, mats.bodyDark, 0.01);
-  frontBezel.position.set(0, 1.48, 0.116);
-  group.add(frontBezel);
+  const frontBezel = makeRoundedSlab(1.4, 2.86, 0.2, 0.02, mats.bodyDark, 0.01);
+  frontBezel.position.set(0, 1.48, 0.118);
+  flipPivot.add(frontBezel);
 
-  // Live PR/application screen texture
-  let screenTex = createPhoneScreenTexture(renderer, palette);
-  const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
-  const screenShape = createRoundedRectShape(1.3, 2.74, 0.16);
+  // Live form screen texture
+  const screenBundle = createPhoneScreenBundle(renderer, palette, lastFormState);
+  const screenMat = new THREE.MeshBasicMaterial({ map: screenBundle.texture });
+  const screenShape = createRoundedRectShape(1.32, 2.76, 0.16);
   const screenGeo = new THREE.ShapeGeometry(screenShape, 16);
-  // Normalize UVs to [0, 1]
   const pos = screenGeo.attributes.position;
   const uvs = [];
   for (let i = 0; i < pos.count; i++) {
-    uvs.push((pos.getX(i) + 0.65) / 1.3, (pos.getY(i) + 1.37) / 2.74);
+    uvs.push((pos.getX(i) + 0.66) / 1.32, (pos.getY(i) + 1.38) / 2.76);
   }
   screenGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   const screen = new THREE.Mesh(screenGeo, screenMat);
-  screen.position.set(0, 1.48, 0.138);
-  group.add(screen);
+  screen.position.set(0, 1.48, 0.14);
+  flipPivot.add(screen);
 
   // Rear frosted glass + camera island
-  const backPlate = makeRoundedSlab(1.38, 2.84, 0.2, 0.02, mats.body, 0.01);
-  backPlate.position.set(0, 1.48, -0.116);
-  group.add(backPlate);
+  const backPlate = makeRoundedSlab(1.4, 2.86, 0.2, 0.02, mats.body, 0.01);
+  backPlate.position.set(0, 1.48, -0.118);
+  flipPivot.add(backPlate);
 
-  const island = makeRoundedSlab(0.62, 0.62, 0.12, 0.055, mats.bodyDark, 0.015);
-  island.position.set(-0.28, 2.4, -0.16);
-  group.add(island);
+  const island = makeRoundedSlab(0.66, 0.66, 0.13, 0.06, mats.bodyDark, 0.018);
+  island.position.set(-0.28, 2.4, -0.164);
+  flipPivot.add(island);
 
-  // Triple camera lenses
-  const ringGeo = new THREE.CylinderGeometry(0.115, 0.12, 0.05, 24);
-  [[-0.4, 2.54], [-0.4, 2.26], [-0.15, 2.4]].forEach(([lx, ly], i) => {
+  // Triple camera lenses + optical glass caps
+  const ringGeo = new THREE.CylinderGeometry(0.118, 0.125, 0.055, 24);
+  const capGlassGeo = new THREE.CylinderGeometry(0.088, 0.088, 0.012, 24);
+  const lensGlassMat = new THREE.MeshPhysicalMaterial({
+    color: palette.accent2,
+    roughness: 0.05,
+    metalness: 0.3,
+    clearcoat: 1.0,
+  });
+  [
+    [-0.41, 2.55],
+    [-0.41, 2.25],
+    [-0.14, 2.4],
+  ].forEach(([lx, ly], i) => {
     const lens = new THREE.Mesh(ringGeo, i === 0 ? mats.accent : mats.metal);
     lens.rotation.x = Math.PI / 2;
     lens.position.set(lx, ly, -0.2);
-    group.add(lens);
+    const cap = new THREE.Mesh(capGlassGeo, lensGlassMat);
+    cap.rotation.x = Math.PI / 2;
+    cap.position.set(lx, ly, -0.228);
+    flipPivot.add(lens, cap);
   });
 
   // Side tactile buttons
-  const btnGeo = new THREE.BoxGeometry(0.04, 0.34, 0.06);
-  const power = new THREE.Mesh(btnGeo, mats.accent);
-  power.position.set(0.77, 1.88, 0);
-  const volUp = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.06), mats.bodyDark);
-  volUp.position.set(-0.77, 2.02, 0);
-  const volDn = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.26, 0.06), mats.bodyDark);
-  volDn.position.set(-0.77, 1.66, 0);
-  group.add(power, volUp, volDn);
+  const power = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.34, 0.062), mats.accent);
+  power.position.set(0.78, 1.88, 0);
+  const volUp = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.26, 0.062), mats.bodyDark);
+  volUp.position.set(-0.78, 2.02, 0);
+  const volDn = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.26, 0.062), mats.bodyDark);
+  volDn.position.set(-0.78, 1.66, 0);
+  flipPivot.add(power, volUp, volDn);
 
   group.position.y = -1.48;
 
   return {
     group,
     label: 'Interactive 3D · Dev Handheld',
-    cameraPos: [0.65, 0.65, 4.9],
-    targetY: 0.0,
-    baseTilt: { x: 0.04, y: -0.34 },
-    update(time) {
-      group.rotation.z = Math.sin(time * 0.85) * 0.03;
+    baseTilt: { x: 0.04, y: -0.3 },
+    update(time, dt = 0.016) {
+      const targetFlip = flipped ? Math.PI : 0;
+      flipPivot.rotation.y = THREE.MathUtils.damp(flipPivot.rotation.y, targetFlip, 6.2, dt);
+      group.rotation.z = Math.sin(time * 0.85) * 0.024;
+    },
+    setForm(nextForm) {
+      lastFormState = nextForm;
+      drawPhoneScreen(screenBundle.canvas, curPalette, lastFormState);
+      screenBundle.texture.needsUpdate = true;
+    },
+    setFlipped(val) {
+      flipped = Boolean(val);
     },
     applyTheme(nextPalette) {
+      curPalette = nextPalette;
       applyPaletteToBase(mats, nextPalette);
-      const nextTex = createPhoneScreenTexture(renderer, nextPalette);
-      screenMat.map = nextTex;
-      screenMat.needsUpdate = true;
-      screenTex.dispose();
-      screenTex = nextTex;
+      lensGlassMat.color.set(nextPalette.accent2);
+      drawPhoneScreen(screenBundle.canvas, curPalette, lastFormState);
+      screenBundle.texture.needsUpdate = true;
     },
     dispose() {
-      screenTex.dispose();
-      screenGeo.dispose();
-      screenMat.dispose();
+      screenBundle.texture.dispose();
     },
   };
 }
@@ -802,8 +1256,8 @@ export function buildHandheldPhoneDevice(renderer, palette) {
 export const DEVICE_BUILDERS = {
   laptop: buildLaptopDevice,
   camera: buildCameraDevice,
-  synth: buildSynthDeckDevice,
-  server: buildServerRackDevice,
+  algo: buildAlgoDevice,
+  server: buildDeptCarouselDevice,
   monitor: buildUltrawideMonitorDevice,
   phone: buildHandheldPhoneDevice,
 };

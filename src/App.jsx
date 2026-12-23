@@ -5,17 +5,19 @@ import Footer from './components/Footer.jsx';
 import BootLoader from './components/BootLoader.jsx';
 import SceneStage from './components/SceneStage.jsx';
 import ThemeDock from './components/ThemeDock.jsx';
+import InteractiveDock from './components/InteractiveDock.jsx';
 import Home from './pages/Home.jsx';
 import Events from './pages/Events.jsx';
 import Workshops from './pages/Workshops.jsx';
 import Departments from './pages/Departments.jsx';
 import Panel from './pages/Panel.jsx';
 import Join from './pages/Join.jsx';
+import { useSceneState } from './context/SceneStateContext.jsx';
 
 const ROUTE_META = {
   '/': { label: 'Home', device: 'laptop' },
   '/events': { label: 'Events', device: 'camera' },
-  '/workshops': { label: 'Workshops', device: 'synth' },
+  '/workshops': { label: 'Workshops', device: 'algo' },
   '/departments': { label: 'Departments', device: 'server' },
   '/panel': { label: 'Panel', device: 'monitor' },
   '/join': { label: 'Join SDC', device: 'phone' },
@@ -24,6 +26,7 @@ const ROUTE_META = {
 function App() {
   const { pathname } = useLocation();
   const meta = ROUTE_META[pathname] || ROUTE_META['/'];
+  const { sceneInspect, resetSceneView } = useSceneState();
 
   const [bootState, setBootState] = useState({
     active: true,
@@ -36,6 +39,7 @@ function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    resetSceneView();
     if (firstRenderRef.current) {
       firstRenderRef.current = false;
       return;
@@ -47,7 +51,7 @@ function App() {
       label: meta.label,
       key: prev.key + 1,
     }));
-  }, [pathname, meta.label]);
+  }, [pathname, meta.label, resetSceneView]);
 
   const handleDockStart = useCallback(() => {
     setScenePhase('docked');
@@ -73,7 +77,11 @@ function App() {
       />
 
       {/* Foreground semantic UI smoothly reveals once the 3D device docks to the side */}
-      <div className={`site-layer ${scenePhase === 'docked' ? 'is-visible' : 'is-booting'}`}>
+      <div
+        className={`site-layer ${scenePhase === 'docked' ? 'is-visible' : 'is-booting'} ${
+          sceneInspect ? 'is-inspect' : ''
+        }`}
+      >
         <Navbar />
         <main className="page-main">
           <Routes>
@@ -88,6 +96,7 @@ function App() {
         <Footer />
       </div>
 
+      {scenePhase === 'docked' && <InteractiveDock route={pathname} />}
       <ThemeDock />
     </div>
   );

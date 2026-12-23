@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useSceneState } from '../context/SceneStateContext.jsx';
 
 const EMPTY = {
   name: '',
@@ -32,10 +33,20 @@ function validate(form) {
 }
 
 function Join() {
+  const { setJoinPreview } = useSceneState();
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState('idle'); // idle | sending | done | error
   const [serverError, setServerError] = useState('');
+
+  useEffect(() => {
+    setJoinPreview({
+      name: form.name,
+      regNumber: form.regNumber,
+      repoUrl: form.repoUrl,
+      project: form.project,
+    });
+  }, [form.name, form.regNumber, form.repoUrl, form.project, setJoinPreview]);
 
   const set = (field) => (e) => {
     setForm((f) => ({ ...f, [field]: e.target.value }));
