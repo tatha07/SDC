@@ -39,12 +39,14 @@ function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <span className="git-status">
-          {/* <span className="git-dot" /> main */}
-           <span className="git-sep">·</span> 5 departments
-          <span className="git-sep">·</span> 3 tracks <span className="git-sep">·</span> // PRs welcome
+        <span className="footer-meta">
+          <span>6 departments</span>
+          <span className="git-sep">·</span>
+          <span>3 workshop tracks</span>
+          <span className="git-sep">·</span>
+          <span>VIT Bhopal</span>
         </span>
-        <span>© {year} SDC · VIT</span>
+        <span>© {year} SDC · VIT Bhopal</span>
       </div>
     </footer>
   );

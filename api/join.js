@@ -10,6 +10,10 @@ const REPO_RE = /^(https?:\/\/)?(www\.)?github\.com\/[\w.-]+\/[\w.-]+\/?$/i;
 
 let schemaReady = false;
 
+// In-memory mock fallback used when DATABASE_URL is not configured (data resets on restart).
+const mockApplications = new Map();
+let mockNextId = 1;
+
 // Creates the table on first request so there's no separate migration step.
 async function ensureSchema() {
   if (schemaReady) return;
@@ -33,12 +37,17 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  if (!sql) {
-    return res.status(500).json({ error: 'Database is not configured yet. Set DATABASE_URL.' });
-  }
-
   // Vercel parses JSON bodies for us; guard anyway in case it arrives as a string.
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {};
+  let body = {};
+  if (typeof req.body === 'string') {
+    try {
+      body = JSON.parse(req.body || '{}');
+    } catch {
+      return res.status(400).json({ error: 'Invalid JSON payload.' });
+    }
+  } else {
+    body = req.body || {};
+  }
 
   const name = String(body.name || '').trim();
   const email = String(body.email || '').trim().toLowerCase();
@@ -52,6 +61,22 @@ export default async function handler(req, res) {
   if (!REPO_RE.test(repoUrl)) return res.status(400).json({ error: 'Repo must be a github.com/user/repo link.' });
   if (project.length < 40 || project.length > 5000) {
     return res.status(400).json({ error: 'Project description must be 40–5000 characters.' });
+  }
+
+  if (!sql) {
+    console.warn('[join] DATABASE_URL not set — storing application in memory (mock).');
+    const existing = mockApplications.get(email);
+    const id = existing ? existing.id : mockNextId++;
+    mockApplications.set(email, {
+      id,
+      name,
+      email,
+      reg_number: regNumber,
+      repo_url: repoUrl,
+      project,
+      created_at: new Date().toISOString(),
+    });
+    return res.status(200).json({ ok: true, id });
   }
 
   try {

@@ -13,8 +13,6 @@ function initials(name) {
     .toUpperCase();
 }
 
-// Accepts either `coleads: ['A', 'B']` or the older `colead` / `colead_2` keys,
-// and drops anything blank so an unfilled slot never renders (or crashes).
 function peopleOf(d) {
   const coleads = [d.coleads, d.colead, d.colead_2]
     .flat()
@@ -47,14 +45,18 @@ function Departments() {
   return (
     <section className="section page-head" style={{ borderBottom: 'none' }}>
       <div className="container">
-        <div className="section-head">
-          <p className="eyebrow">
-            <span className="idx">//</span> the team
-          </p>
-          <h2>Five departments, one club.</h2>
-          <p className="section-lead">
-            Everything SDC does runs on these teams  each with a lead and co-leads keeping things moving.
-          </p>
+        <div className="page-split">
+          <div className="page-split-copy">
+            <p className="eyebrow">
+              <span className="idx">03</span> Departments
+            </p>
+            <h2>Six departments, one club.</h2>
+            <p className="section-lead">
+              Everything SDC runs is powered by six specialized teams — each led by students keeping projects, media,
+              and events moving together.
+            </p>
+          </div>
+          <div className="page-split-spacer" aria-hidden="true" />
         </div>
 
         <div className="dept-grid">
@@ -81,12 +83,12 @@ function Departments() {
                   <div className="link-row">
                     {github && (
                       <a href={github} target="_blank" rel="noreferrer">
-                        Lead's GitHub ↗
+                        Lead’s GitHub ↗
                       </a>
                     )}
                     {linkedin && (
                       <a href={linkedin} target="_blank" rel="noreferrer">
-                        Lead's LinkedIn ↗
+                        Lead’s LinkedIn ↗
                       </a>
                     )}
                   </div>

@@ -111,25 +111,28 @@ function Join() {
 
   return (
     <section className="section page-head" style={{ borderBottom: 'none' }}>
-      <div className="container join-layout">
-        <div className="join-intro">
-          <p className="eyebrow">
-            <span className="idx">//</span> join sdc
-          </p>
-          <h2>Show us something you built.</h2>
-          <p className="section-lead">
-            No resumes, no aptitude rounds. Drop a GitHub repo and tell us what it does, why you built it, and what
-            broke along the way. Half-finished counts — we care about how you think.
-          </p>
+      <div className="container">
+        <div className="page-split">
+          <div className="join-intro">
+            <p className="eyebrow">
+              <span className="idx">05</span> Join SDC
+            </p>
+            <h2>Show us something you built.</h2>
+            <p className="section-lead">
+              No resumes, no aptitude rounds. Drop a GitHub repo and tell us what it does, why you built it, and what
+              broke along the way. Half-finished counts — we care about how you think.
+            </p>
 
-          <ul className="join-notes">
-            <li>Any language, any scale. A scraper is fine. A game is fine.</li>
-            <li>Group project? Link it and say which parts were yours.</li>
-            <li>Make sure the repo is public, otherwise we can’t open it.</li>
-          </ul>
+            <ul className="join-notes">
+              <li>Any language, any scale. A scraper is fine. A game is fine.</li>
+              <li>Group project? Link it and say which parts were yours.</li>
+              <li>Make sure the repo is public, otherwise we can’t open it.</li>
+            </ul>
+          </div>
+          <div className="page-split-spacer" aria-hidden="true" />
         </div>
 
-        <form className="join-form" onSubmit={submit} noValidate>
+        <form className="join-form join-form-left" onSubmit={submit} noValidate>
           <div className="join-field">
             <label htmlFor="j-name">Full name</label>
             <input

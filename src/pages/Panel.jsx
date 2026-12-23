@@ -7,14 +7,18 @@ function Panel() {
   return (
     <section className="section page-head" style={{ borderBottom: 'none' }}>
       <div className="container">
-        <div className="section-head">
-          <p className="eyebrow">
-            <span className="idx">//</span> the panel
-          </p>
-          <h2>The people running SDC.</h2>
-          <p className="section-lead">
-            The core panel sets the direction, runs the calendar, and keeps every department moving.
-          </p>
+        <div className="page-split">
+          <div className="page-split-copy">
+            <p className="eyebrow">
+              <span className="idx">04</span> Core panel
+            </p>
+            <h2>The people running SDC.</h2>
+            <p className="section-lead">
+              The core panel sets the direction, coordinates the calendar, and keeps every department aligned through
+              the semester.
+            </p>
+          </div>
+          <div className="page-split-spacer" aria-hidden="true" />
         </div>
 
         <div className="panel-grid">

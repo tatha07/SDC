@@ -1,6 +1,5 @@
 import Marquee from '../components/Marquee.jsx';
-import AnnouncementBanner from '../components/AnnouncementBanner.jsx';
-import { eventPhotos, upcomingEvent } from '../data/content.js';
+import { eventPhotos } from '../data/content.js';
 
 const highlights = [
   {
@@ -25,13 +24,19 @@ function Events() {
   return (
     <section className="section page-head" style={{ borderBottom: 'none' }}>
       <div className="container">
-        <div className="section-head">
-          <p className="eyebrow">
-            <span className="idx">//</span> events
-          </p>
-          <h2>Photos from the sessions.</h2>
+        <div className="page-split">
+          <div className="page-split-copy">
+            <p className="eyebrow">
+              <span className="idx">01</span> Events
+            </p>
+            <h2>Moments captured from the sessions.</h2>
+            <p className="section-lead">
+              Workshops, sprints, and community meetups across campus — documented by our crew and built with students
+              who show up to learn.
+            </p>
+          </div>
+          <div className="page-split-spacer" aria-hidden="true" />
         </div>
-        {/* <AnnouncementBanner announcement={upcomingEvent} variant="compact" /> */}
       </div>
 
       <div className="container">

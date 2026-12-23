@@ -39,7 +39,7 @@ function Navbar() {
           ))}
           <NavLink
             className={({ isActive }) => (isActive ? 'nav-cta active' : 'nav-cta')}
-            to="https://www.linkedin.com/company/sdcvitb/posts/"
+            to="/join"
             onClick={() => setOpen(false)}
           >
             Join SDC

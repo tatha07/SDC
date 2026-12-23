@@ -1,19 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Marquee from '../components/Marquee.jsx';
-import Terminal from '../components/Terminal.jsx';
 import LeadCard from '../components/LeadCard.jsx';
 import AnnouncementPopup, { SEEN_KEY } from '../components/AnnouncementPopup.jsx';
 import AnnouncementBanner from '../components/AnnouncementBanner.jsx';
 import { stats, features, eventPhotos, clubLead, panel, upcomingEvent } from '../data/content.js';
 
-// The president already has a card in the about section, so only show the rest here.
 const restOfPanel = panel.filter((p) => p && p.name && p !== clubLead);
 
-// Figures out, synchronously and before first paint, whether the pop-up has
-// anything left to do this session. If it doesn't (already shown earlier, or
-// the announcement is switched off), the hero-side banner can render right
-// away instead of waiting on the pop-up's onDone callback.
 function popupAlreadyDone() {
   if (!upcomingEvent?.active) return true;
   try {
@@ -33,22 +27,20 @@ function Home() {
       <section className="hero">
         <div className="container hero-inner">
           <div className="hero-copy">
-            <p className="eyebrow">
-              <span className="dot" /> Software Development Community — VIT
-            </p>
+            <p className="eyebrow">Software Development Community · VIT Bhopal</p>
             <h1>
               We build software, and the <span className="accent">people</span> who write it.
             </h1>
             <p className="hero-lead">
-              SDC is VITBs technical club. We run workshops on Git, DSA, and applied AI, build projects together,
-              and keep a community where getting good at the craft is the whole point.
+              SDC is VIT Bhopal’s technical club. We run hands-on workshops on Git, DSA, and applied AI, ship real
+              projects together, and keep a community focused on the craft.
             </p>
             <div className="hero-actions">
               <Link to="/events" className="btn btn-solid">
                 See our work <span className="arrow">→</span>
               </Link>
               <Link to="/workshops" className="btn btn-line">
-                Workshops
+                Explore workshops
               </Link>
             </div>
 
@@ -62,8 +54,7 @@ function Home() {
             </ul>
           </div>
 
-          <div className="hero-side">
-            <Terminal />
+          <div className="hero-3d-spacer">
             {popupDone && <AnnouncementBanner announcement={upcomingEvent} variant="side" />}
           </div>
         </div>
@@ -72,7 +63,7 @@ function Home() {
       <div className="strip-wrap">
         <div className="container">
           <p className="eyebrow" style={{ marginBottom: 24 }}>
-            <span className="idx">//</span> from the sessions
+            <span className="idx">01</span> From the sessions
           </p>
         </div>
         <Marquee slides={eventPhotos} />
@@ -82,7 +73,7 @@ function Home() {
         <div className="container">
           <div className="section-head">
             <p className="eyebrow">
-              <span className="idx">//</span> why sdc
+              <span className="idx">02</span> Why SDC
             </p>
             <h2>No gatekeeping, no filler. Just the work.</h2>
           </div>
@@ -102,13 +93,13 @@ function Home() {
         <div className="container about">
           <div className="about-copy">
             <p className="eyebrow">
-              <span className="idx">//</span> about
+              <span className="idx">03</span> About
             </p>
-            <h2>The best technical club on campus — and still shipping.</h2>
+            <h2>Built by students who love to ship.</h2>
             <p>
-              SDC brings together students who love code, community, and building things that work. We run hands-on
-              workshops, ship projects as a group, and connect members through hackathons, tech talks, and
-              mentorship. Show up, build something, stick around.
+              SDC brings together students who care about code, design, and building things that work. We run hands-on
+              workshops, collaborate on projects, and connect members through hackathons, tech talks, and mentorship.
+              Show up, build something, stick around.
             </p>
           </div>
           <LeadCard person={clubLead} />
@@ -119,7 +110,7 @@ function Home() {
         <div className="container">
           <div className="section-head">
             <p className="eyebrow">
-              <span className="idx">//</span> the panel
+              <span className="idx">04</span> The panel
             </p>
             <h2>Who keeps it running.</h2>
             <p className="section-lead">
@@ -144,7 +135,7 @@ function Home() {
               <h2>Want in?</h2>
               <p>New members join every year. Send us a repo you’re proud of and tell us what you built.</p>
             </div>
-            <Link to="https://www.linkedin.com/company/sdcvitb/posts/" className="btn btn-solid">
+            <Link to="/join" className="btn btn-solid">
               Join SDC <span className="arrow">→</span>
             </Link>
           </div>
