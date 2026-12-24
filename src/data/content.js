@@ -67,11 +67,11 @@ export const departments = [
     coleads: [
       {
         name: 'Nafisa',
-        linkedin: 'https://www.linkedin.com/company/sdcvitb/',
+        linkedin: 'https://www.linkedin.com/in/nafisa-151b31398/',
       },
       {
         name: 'Shivansh Sharma',
-        linkedin: 'https://www.linkedin.com/company/sdcvitb/',
+        linkedin: 'https://www.linkedin.com/in/shivansh-sharma-8325bb370/',
       },
     ],
   },
@@ -86,7 +86,7 @@ export const departments = [
     name: 'Design',
     blurb: 'Owns the visual identity — posters, slides, and the brand system.',
     lead: 'MT Akash Ayappa',
-    linkedin: 'https://www.linkedin.com/company/sdcvitb/',
+    linkedin: 'https://www.linkedin.com/in/mtakashayyappa/',
     coleads: [],
   },
   {
@@ -108,7 +108,7 @@ export const departments = [
       },
       {
         name: 'Ashish',
-        linkedin: 'https://www.linkedin.com/company/sdcvitb/',
+        linkedin: 'https://www.linkedin.com/in/aashish-prasad-80b544380/',
       },
     ],
   },
